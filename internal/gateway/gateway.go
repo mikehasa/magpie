@@ -3531,6 +3531,28 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		return g.Ruled() || slices.ContainsFunc(m.Via, provider.Group.Ruled)
 	}) {
 		if req, err := parse(from, body); err == nil {
+			// a compaction is the conversation itself; when it is larger
+			// than every member takes, the tool results and attachments
+			// that made it so are clipped first, so the compacting rule's
+			// model can take it instead of being passed over (#8080)
+			if compacting(req) && compactionNeedsTrim(g, ms, req) {
+				if limit := compactionLimit(ms, req); limit > 0 && estimate(req) > limit {
+					if trimmed, ok := compactionUnder(from, body, limit); ok {
+						body = trimmed
+						if call.maskIn != nil {
+							// an unmasked route's record is of the body
+							// the vendor is sent, which is now this one
+							call.maskIn.plain = body
+						}
+						if p, ok := compactionUnder(from, plain, limit); ok {
+							plain = p
+						}
+						if r, err := parse(from, body); err == nil {
+							req = r
+						}
+					}
+				}
+			}
 			ruleReq, ruleAt, words = req, ruleKey(g, r.Header, req), firstWords(req)
 			ruleReq.subagent = subOf(r.Header) != "" ||
 				(agent == "codex" || fromCodex(r.Header)) && usage.PurposeOf(call.Kind) == "kind:collab_spawn"
