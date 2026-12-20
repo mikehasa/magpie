@@ -50,7 +50,7 @@ func readCleared() *clearSet {
 		return cur
 	}
 	c := &clearSet{marks: marks, key: key}
-	if len(aliases) > 0 {
+	if len(marks) > 0 {
 		c.alias = provider.UsageAliasIn(aliases)
 	}
 	for _, m := range marks {

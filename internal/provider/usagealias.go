@@ -165,15 +165,63 @@ func usageAliasesNow() map[string]string {
 }
 
 // UsageAlias is the name a model's usage is counted under: the alias the
-// user set for it, followed through any alias of that, else the model's
-// own id. It is nil when there are no aliases, so a caller does nothing
-// for each row. Read once for a whole summary, not for each row; it reads
-// settings.json, so it is taken before any lock a reader of the usage
-// waits on.
-func UsageAlias() func(string) string { return usageAliasOf(usageAliasesNow()) }
+// user set for it, followed through any alias of that, or a stable built-in
+// family name, else the model's own id. Read once for a whole summary, not
+// for each row; it reads settings.json, so it is taken before any lock a
+// reader of the usage waits on.
+func UsageAlias() func(string) string {
+	return usageAliasWithBuiltIn(usageAliasOf(usageAliasesNow()))
+}
 
-// UsageAliasIn is UsageAlias for the aliases m.
-func UsageAliasIn(m map[string]string) func(string) string { return usageAliasOf(m) }
+func usageAliasWithBuiltIn(alias func(string) string) func(string) string {
+	var memo sync.Map
+	return func(model string) string {
+		original := model
+		if v, ok := memo.Load(original); ok {
+			return v.(string)
+		}
+		if alias != nil {
+			mapped := alias(model)
+			if mapped != model {
+				memo.Store(original, mapped)
+				return mapped
+			}
+		}
+		out := deepSeekFlashUsageAlias(model)
+		memo.Store(original, out)
+		return out
+	}
+}
+
+// UsageAliasIn is UsageAlias for the aliases m, including built-in family
+// names used by the Usage page's clear marks.
+func UsageAliasIn(m map[string]string) func(string) string {
+	return usageAliasWithBuiltIn(usageAliasOf(m))
+}
+
+// deepSeekFlashUsageAlias folds ordinary DeepSeek V4.1 Flash release ids into
+// the public DeepSeek Flash row. Fast is a separate route and must remain a
+// separate row. SameModel removes vendor and remote-provider prefixes and
+// normalizes case and separators, while the four-digit release suffix is
+// matched explicitly for future Baseten updates.
+func deepSeekFlashUsageAlias(model string) string {
+	const publicName = "deepseek-flash"
+	if strings.Contains(strings.ToLower(strings.TrimSpace(model)), "-fast") {
+		return model
+	}
+	key := sameModel(model)
+	if key == "deepseek-flash" || key == "deepseek-v4-1-flash" {
+		return publicName
+	}
+	const releasePrefix = "deepseek-v4-1-flash-"
+	if strings.HasPrefix(key, releasePrefix) {
+		release := strings.TrimPrefix(key, releasePrefix)
+		if len(release) == 4 && strings.Trim(release, "0123456789") == "" {
+			return publicName
+		}
+	}
+	return model
+}
 
 func usageAliasOf(m map[string]string) func(string) string {
 	by := aliasIndex(m)

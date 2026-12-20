@@ -102,3 +102,20 @@ func TestClearedUsageLeavesThePages(t *testing.T) {
 		t.Fatalf("Visit after clearing everything: %d", seen)
 	}
 }
+
+func TestClearedUsageUsesBuiltInDeepSeekFlashAlias(t *testing.T) {
+	resetUsageTest(t)
+	t.Cleanup(func() { clearedAs.Store(nil) })
+	at := Clock().Add(-2 * time.Hour)
+	Append(Record{Time: at, Agent: "codex", Provider: "deepseek", Model: "deepseek-flash", Input: 10, Status: 200})
+	Append(Record{Time: at, Agent: "codex", Provider: "baseten", Model: "deepseek-ai/DeepSeek-V4.1-Flash-1214", Input: 20, Status: 200})
+	if err := settings.ClearUsage("baseten", "deepseek-flash", Clock().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	Append(Record{Time: Clock(), Agent: "codex", Provider: "baseten", Model: "deepseek-ai/DeepSeek-V4.1-Flash-1214", Input: 30, Status: 200})
+
+	s := Summarize(All)
+	if s.Calls != 2 || s.Input != 40 {
+		t.Fatalf("built-in DeepSeek alias did not clear the old Baseten row: %+v", s)
+	}
+}

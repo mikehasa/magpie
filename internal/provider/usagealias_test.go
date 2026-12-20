@@ -23,8 +23,8 @@ func aliasHome(t *testing.T) {
 // matched however the id is spelt, and --reset gives it its own id back.
 func TestUsageAliasSetAndReset(t *testing.T) {
 	aliasHome(t)
-	if UsageAlias() != nil {
-		t.Fatal("an alias with none set")
+	if UsageAlias() == nil {
+		t.Fatal("the usage mapper is missing")
 	}
 	changed, err := SetUsageAlias("deepseek-v4.1-flash", "deepseek-flash")
 	if err != nil || !changed {
@@ -61,11 +61,43 @@ func TestUsageAliasSetAndReset(t *testing.T) {
 	if got := settings.Load().UsageAliases; got != nil {
 		t.Fatalf("after reset: %v", got)
 	}
-	if UsageAlias() != nil {
-		t.Fatal("an alias after reset")
+	if UsageAlias() == nil {
+		t.Fatal("the built-in usage mapper is missing after reset")
 	}
 	if changed, err := SetUsageAlias("deepseek-v4.1-flash", ""); err != nil || changed {
 		t.Fatal("reset again", changed, err)
+	}
+}
+
+func TestUsageAliasDeepSeekFlashFamily(t *testing.T) {
+	aliasHome(t)
+	a := UsageAlias()
+	for _, id := range []string{
+		"deepseek-flash",
+		"deepseek/deepseek-flash",
+		"remote-magpie/baseten/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+		"remote-magpie/baseten/deepseek-ai/DeepSeek-V4.1-Flash-0107",
+		"deepseek-ai/DeepSeek-V4.1-Flash-20261214",
+	} {
+		if got := a(id); got != "deepseek-flash" {
+			t.Errorf("%s counted as %q", id, got)
+		}
+	}
+	for _, id := range []string{
+		"remote-magpie/baseten-fast/deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+		"remote-magpie/baseten/deepseek-ai/DeepSeek-V4.1-Flash-1214-thinking",
+		"remote-magpie/baseten/deepseek-ai/DeepSeek-V4.1-Flash-1214-uncensored",
+		"remote-magpie/baseten/deepseek-ai/DeepSeek-V4-Flash-0731",
+	} {
+		if got := a(id); got != id {
+			t.Errorf("%s was folded into %q", id, got)
+		}
+	}
+	if _, err := SetUsageAlias("custom-model", "DeepSeek-V4.1-Flash-1214"); err != nil {
+		t.Fatal(err)
+	}
+	if got := UsageAlias()("custom-model"); got != "DeepSeek-V4.1-Flash-1214" {
+		t.Fatalf("explicit alias target was normalized to %q", got)
 	}
 }
 

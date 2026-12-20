@@ -96,8 +96,12 @@ record by its own model and keys its day and model rows by the alias, and
 [`alias.go`](../../internal/sessions/alias.go)) merge a native session's rows
 the same way, into new slices so the memo is never changed. The alias is read
 before any lock, and an unreadable settings.json keeps the last aliases read.
-Requests, the Requests ledger and model lists keep each call's own id.
+Magpie also folds ordinary DeepSeek V4.1 Flash release spellings, including
+remote Baseten routes, into `deepseek-flash`; routes whose id or provider
+contains `-fast` stay separate. Requests, the Requests ledger and model lists
+keep each call's own id.
 Verification: `TestUsageAliasCountsTwoIdsAsOne`,
+`TestUsageBuiltInDeepSeekFlashMergesRemoteRoutes`,
 `TestSessionsCountAliasedModelsAsOne`, `TestAliasStatsLeavesItsInputAlone`.
 
 The Usage page can clear its figures (CrazyMouse_TT on X): a model's row's

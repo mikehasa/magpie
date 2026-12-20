@@ -60,6 +60,9 @@ func aliasSession(s *Session, alias func(string) string) {
 // aliasStats is st with each day's usage and each session's models counted
 // under their aliases.
 func aliasStats(st Stats, alias func(string) string) Stats {
+	if !statsNeedsAlias(st, alias) {
+		return st
+	}
 	days := make([]Day, len(st.Days))
 	for i, d := range st.Days {
 		d.Usage = aliasUsage(d.Usage, alias)
@@ -74,6 +77,29 @@ func aliasStats(st Stats, alias func(string) string) Stats {
 	}
 	st.Sessions = sums
 	return st
+}
+
+func statsNeedsAlias(st Stats, alias func(string) string) bool {
+	for _, d := range st.Days {
+		for _, u := range d.Usage {
+			if alias(u.Model) != u.Model {
+				return true
+			}
+		}
+	}
+	for _, s := range st.Sessions {
+		for _, model := range s.Models {
+			if alias(model) != model {
+				return true
+			}
+		}
+		for _, model := range s.ModelEffort {
+			if alias(model.Model) != model.Model {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // aliasUsage is a day's usage with the rows of one agent, folder and
